@@ -1,20 +1,41 @@
-# Hospital Bed & Capacity Management — V2
-Development branch; the published static demo remains unchanged.
+# نظام إدارة الأسرة والطاقة الاستيعابية V2
 
-## Scope
-Flask and SQLite server-side application. The schema is the initial foundation, not yet a complete migration of the existing demo.
+تطبيق مستقل بـ Flask وSQLite على فرع `feature/fullstack-hospital-v2`. تبقى نسخة GitHub Pages في `docs/index.html` على مسار تشغيلها الأصلي.
 
-## Architecture
-Browser → Flask routes → domain services → SQLite.
-Passwords must be hashed; authorization and department scope must be enforced on the server. Reservation and arrival must run in transactions. The partial unique index prevents two active requests sharing a bed.
+## التشغيل
 
-## Migration checklist
-- [ ] Authentication, CSRF and session handling
-- [ ] Import fictional demo beds, requests and equipment
-- [ ] Bed lifecycle and Red Crescent acceptance
-- [ ] Cleaning, maintenance, transfers and alerts
-- [ ] Medical Navy responsive UI, Arabic/English and dark mode
-- [ ] Automated and browser tests
-- [ ] Windows launcher and engineering documentation
+**Windows** مع Python 3.11 أو أحدث. شغّل `run-v2-windows.bat` من جذر المستودع. ينشئ الملف بيئة افتراضية ويثبت المتطلبات عند توفر اتصال بالإنترنت. عند إنشاء القاعدة لأول مرة، أدخل كلمة مرور لحساب `admin` من 12 إلى 128 حرفاً. يفتح المتصفح على `http://127.0.0.1:8766`. يمكن إيقاف الخادم بـ Ctrl+C.
 
-Do not use real patient data. This branch is not production-ready.
+**عرض مستقل على Windows** من Command Prompt.
+
+```bat
+run-v2-windows.bat --demo
+```
+
+**macOS أو Linux** من جذر المستودع.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-v2.txt
+python -m hospital --demo
+```
+
+يحفظ الوضع العادي بياناته في `instance/hospital.sqlite3`، ويحفظ العرض بياناته في `instance/demo.sqlite3`. يمكن اختيار منفذ آخر عبر `--port` وقاعدة مختلفة عبر `--database`. الخادم يستمع على عنوان الحلقة المحلية. حسابات العرض وكلمات مروره التالية مخصصة للبيانات الاصطناعية.
+
+| الحساب | كلمة مرور العرض | الدور |
+| --- | --- | --- |
+| `admin` | `123456` | مدير الأسرة وإدارة المستخدمين |
+| `coord` | `Coord2026` | تنسيق المرضى |
+| `nurse_icu` / `nurse_surgery` / `nurse_peds` / `nurse_station_1` / `nurse_station_2` / `nurse_station_5` | `Nurse2026` | محطة تمريض ضمن قسم واحد |
+| `clean` | `Clean2026` | النظافة |
+| `maint` | `Maint2026` | الصيانة |
+| `tech` | `Tech2026` | الدعم الفني |
+
+تطبيق للتشغيل المحلي والمراجعة على بيانات اصطناعية. تخضع أي خطوة نحو الاستخدام السريري الفعلي لمراجعة أمنية وتشغيلية منفصلة وسياسات المؤسسة.
+
+## التوثيق
+
+- [المقارنة مع HealthPulse](../engineering/HEALTHPULSE.md)
+- [البنية الهندسية ومخطط قاعدة البيانات](../engineering/ARCHITECTURE.md)
+- [سيناريوهات الاختبار وإعادة التشغيل](../engineering/QA.md)
