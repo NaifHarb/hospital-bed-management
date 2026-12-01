@@ -54,6 +54,11 @@ def run(browser, profile):
     def button(container, text):
         return container.get_by_role('button',name=text,exact=True)
 
+    def report_counts(page):
+        def counter(label):
+            return int(page.locator('.stat').filter(has=page.get_by_text(label,exact=True)).locator('b').inner_text())
+        return counter('عمليات حجز مسجلة'), counter('عمليات خروج مسجلة')
+
     def fill(page, **fields):
         form = page.locator('#entryForm')
         for key,value in fields.items():
@@ -198,6 +203,17 @@ def run(browser, profile):
         manager.locator('#requestSearch').fill('QA intake')
         expect(manager.locator('.request-card:visible')).to_have_count(1)
 
+        view(manager,'reports')
+        before_reservations,before_discharges = report_counts(manager)
+        legacy = manager.evaluate("""() => reportCounts([
+            {action: 'حجز سرير'},
+            {action: 'تأكيد الوصول'},
+            {action: 'إغلاق الطلب'},
+            {action: 'حجز سرير', eventType: 'reservation'},
+            {action: 'إغلاق الطلب', eventType: 'discharge'},
+            {action: 'Different display label', eventType: 'discharge'}
+        ])""")
+        assert legacy == {'reservations':2,'discharges':2}, legacy
         view(manager,'demoGuide')
         click_command(manager,button(manager,'تهيئة سيناريو العرض مع نسخة احتياطية'))
         nurse=session('nurse_surgery','Nurse2026')
@@ -218,6 +234,12 @@ def run(browser, profile):
         click_command(manager,manager.locator('#actionOptions button').filter(has_text='SUR-203'))
         reload(nurse,'nursing')
         click_command(nurse,nurse.locator('[data-portal-action=arrival][data-bed=SUR-203]'))
+        reload(manager,'reports')
+        expected_counts = (before_reservations+1,before_discharges+1)
+        assert report_counts(manager) == expected_counts, (name,report_counts(manager),expected_counts)
+        reload(manager,'reports')
+        assert report_counts(manager) == expected_counts
+        print(name,'report KPI reservation and discharge each increased once; arrival excluded',flush=True)
 
         maint=session('maint','Maint2026')
         maintenance = maint.locator('[data-portal-action=maint]').first

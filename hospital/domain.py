@@ -71,8 +71,11 @@ def record_id(data, key='id'):
     return value
 
 
-def log(state, user, action, detail=''):
-    state['logs'].insert(0, dict(id=identifier(), time=now(), actor=user['label'], action=action, detail=detail))
+def log(state, user, action, detail='', *, event_type=None):
+    entry = dict(id=identifier(), time=now(), actor=user['label'], action=action, detail=detail)
+    if event_type is not None:
+        entry['eventType'] = event_type
+    state['logs'].insert(0, entry)
 
 
 def notify(state, text, severity='warning', code=None):
@@ -178,19 +181,23 @@ def request_step(state, user, request, step):
                'accepted': ('closed',), 'reserved': ('arrived', 'cancel'), 'arrived': ('closed',)}
     require(step in allowed.get(previous, ()), 'تغيرت حالة الطلب', 409)
     bed = find(state['beds'], request['bed']) if previous in ACTIVE else None
+    event_type = None
     if step == 'accepted' and request['source'] == RED:
         bed = next((b for b in state['beds'] if b['status'] == 'ready' and b['type'] == request['care']), None)
         require(bed is not None, 'لا يوجد سرير جاهز ومناسب لهذا الطلب الإسعافي', 409)
         bed.update(status='occupied', clean=False)
         request.update(status='arrived', bed=bed['id'])
+        event_type = 'arrival'
         notify(state, 'تم إشغال السرير '+bed['id']+' للطلب الإسعافي '+request['id'])
     elif step == 'arrived':
+        event_type = 'arrival'
         bed.update(status='occupied', clean=False)
         request['status'] = step
     elif step == 'cancel':
         free_bed(state, bed)
         request.update(status='accepted', bed='')
     elif step == 'closed' and bed:
+        event_type = 'discharge'
         enter_cleaning(state, bed, 'خروج مريض')
         request.update(status='closed', bed='')
         notify(state, 'مهمة تنظيف جديدة للسرير '+bed['id'])
@@ -199,7 +206,7 @@ def request_step(state, user, request, step):
     action = {'accepted':'قبول الطلب','conditional':'قبول مشروط','rejected':'رفض الطلب','arrived':'تأكيد الوصول',
               'closed':'إغلاق الطلب','cancel':'إلغاء الحجز'}[step]
     event(request, user, action)
-    log(state, user, action, request['id'])
+    log(state, user, action, request['id'], event_type=event_type)
 
 
 def add_request(state, user, data, simulation=False):
@@ -468,7 +475,7 @@ def execute(state, user, action, data):
         bed['status'] = 'reserved'
         request.update(status='reserved', bed=bed['id'])
         event(request, user, 'حجز السرير '+bed['id'])
-        log(state, user, 'حجز سرير', request['id']+' ← '+bed['id'])
+        log(state, user, 'حجز سرير', request['id']+' ← '+bed['id'], event_type='reservation')
     elif action in ('addEquipment','editEquipment'):
         equipment_operation(state, user, action, data)
     else:

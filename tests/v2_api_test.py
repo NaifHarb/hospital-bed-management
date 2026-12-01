@@ -98,6 +98,34 @@ class HospitalAPI(unittest.TestCase):
         state = self.command(nurse,'nurseArrival',{'id':'SUR-203'})
         self.assertEqual(next(b for b in state['beds'] if b['id']=='SUR-203')['status'],'occupied')
 
+    def test_report_audit_distinguishes_reservation_arrival_and_discharge(self):
+        initial = self.command(self.admin,'resetDemo',{'mode':'surgery','confirmed':True})
+        existing = {entry['id'] for entry in initial['logs']}
+        nurse = self.login('nurse_surgery','Nurse2026')
+        self.command(nurse,'nurseDischarge',{'id':'SUR-203'})
+        self.command(nurse,'nurseDischarge',{'id':'SUR-203'},status=409)
+        self.command(self.admin,'manageRequest',{'id':'DEMO-002','step':'accepted'})
+        self.command(self.admin,'allocate',{'id':'DEMO-002','bed':'MED-101'})
+        self.command(self.admin,'allocate',{'id':'DEMO-002','bed':'MED-101'},status=409)
+
+        self.command(self.admin,'finishCleaning',{'id':'SUR-203'})
+        self.command(self.admin,'approveBed',{'id':'SUR-203'})
+        self.command(self.admin,'allocate',{'id':'DEMO-002','bed':'SUR-203'})
+        self.command(nurse,'nurseArrival',{'id':'SUR-203'})
+        self.command(nurse,'nurseArrival',{'id':'SUR-203'},status=409)
+        self.command(nurse,'nurseDischarge',{'id':'SUR-203'})
+
+        result = self.command(self.admin,'addRequest',dict(
+            patient='Synthetic closure',identity='9000000111',source='الطوارئ',
+            care='تنويم',priority='عادي'))
+        key = result['requests'][0]['id']
+        self.command(self.admin,'manageRequest',{'id':key,'step':'accepted'})
+        result = self.command(self.admin,'manageRequest',{'id':key,'step':'closed'})
+        self.assertNotIn('eventType',result['logs'][0])
+        report_events = [entry['eventType'] for entry in result['logs']
+                         if entry['id'] not in existing and 'eventType' in entry]
+        self.assertEqual(report_events,['discharge','arrival','reservation','reservation','discharge'])
+
     def test_equipment_maintenance_alerts_transfers_and_recovery(self):
         manager = self.admin
         maint = self.login('maint','Maint2026')
@@ -132,6 +160,7 @@ class HospitalAPI(unittest.TestCase):
         self.command(self.admin,'resetDemo',{'mode':'academic','confirmed':True})
         backup = self.command(self.admin,'manageRequest',{'id':'DEMO-AMB-001','step':'accepted'})
         self.assertEqual(backup['requests'][0]['status'],'arrived')
+        self.assertEqual(backup['logs'][0]['eventType'],'arrival')
         self.command(self.admin,'resetDemo',{'mode':'base','confirmed':True})
         restored = self.command(self.admin,'importJson',{'backup':backup,'confirmed':True})
         self.assertEqual(restored['requests'][0]['status'],'arrived')
